@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.location.Geocoder
+import android.util.Log
 import android.content.SharedPreferences
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -26,19 +27,20 @@ import kotlin.concurrent.thread
 class WeatherWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { id -> showLoading(context, manager, id) }
-        refresh(context)
+        // Affiche tout de suite la dernière météo connue, puis actualise.
+        ids.forEach { id -> showLastKnown(context, manager, id) }
+        refreshInBroadcast(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) refresh(context)
+        if (intent.action == ACTION_REFRESH) refreshInBroadcast(context)
     }
 
-    private fun showLoading(context: Context, manager: AppWidgetManager, id: Int) {
-        val views = RemoteViews(context.packageName, R.layout.widget_weather)
-        attachRefresh(context, views)
-        manager.updateAppWidget(id, views)
+    // goAsync() garde le processus actif jusqu'à la fin du téléchargement.
+    private fun refreshInBroadcast(context: Context) {
+        val pending = goAsync()
+        refresh(context.applicationContext) { pending?.finish() }
     }
 
     companion object {
@@ -47,6 +49,8 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         private const val DEFAULT_LON = 5.3698
         private const val DEFAULT_CITY = "Marseille"
         private const val PREFS = "weather_location"
+        private const val CACHE = "weather_cache"
+        private const val KEY_JSON = "json"
         private const val KEY_LAT = "lat"
         private const val KEY_LON = "lon"
         private const val KEY_CITY = "city"
@@ -55,26 +59,51 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 
         private data class WeatherLocation(val lat: Double, val lon: Double, val city: String)
 
-        fun refresh(context: Context) {
+        fun refresh(context: Context, onDone: () -> Unit = {}) {
             thread(name = "weather-fetch") {
+                val manager = AppWidgetManager.getInstance(context)
+                val component = ComponentName(context, WeatherWidgetProvider::class.java)
                 try {
                     val location = resolveLocation(context)
                     val data = downloadWeather(location)
-                    val manager = AppWidgetManager.getInstance(context)
-                    val component = ComponentName(context, WeatherWidgetProvider::class.java)
-                    val ids = manager.getAppWidgetIds(component)
-                    ids.forEach { id -> render(context, manager, id, data, location) }
-                } catch (_: Exception) {
-                    val manager = AppWidgetManager.getInstance(context)
-                    val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidgetProvider::class.java))
-                    ids.forEach { id ->
-                        val views = RemoteViews(context.packageName, R.layout.widget_weather)
-                        views.setTextViewText(R.id.source, "Météo indisponible · toucher pour réessayer")
-                        attachRefresh(context, views)
-                        manager.updateAppWidget(id, views)
+                    val fetchedAt = System.currentTimeMillis()
+                    manager.getAppWidgetIds(component).forEach { id ->
+                        render(context, manager, id, data, location, fetchedAt)
                     }
+                    context.getSharedPreferences(CACHE, Context.MODE_PRIVATE).edit()
+                        .putString(KEY_JSON, data.toString())
+                        .putString(KEY_CITY, location.city)
+                        .putLong(KEY_TIME, fetchedAt)
+                        .apply()
+                } catch (e: Exception) {
+                    Log.w("WeatherWidget", "Echec de l'actualisation", e)
+                    manager.getAppWidgetIds(component).forEach { id ->
+                        showLastKnown(context, manager, id, "Météo indisponible · toucher pour réessayer")
+                    }
+                } finally {
+                    onDone()
                 }
             }
+        }
+
+        private fun showLastKnown(context: Context, manager: AppWidgetManager, id: Int, error: String? = null) {
+            val cache = context.getSharedPreferences(CACHE, Context.MODE_PRIVATE)
+            val json = cache.getString(KEY_JSON, null)
+            if (json != null) {
+                try {
+                    val city = cache.getString(KEY_CITY, DEFAULT_CITY) ?: DEFAULT_CITY
+                    // Seul le nom de la ville est utilisé à l'affichage.
+                    val location = WeatherLocation(DEFAULT_LAT, DEFAULT_LON, city)
+                    render(context, manager, id, JSONObject(json), location, cache.getLong(KEY_TIME, 0L), error)
+                    return
+                } catch (e: Exception) {
+                    Log.w("WeatherWidget", "Cache illisible", e)
+                }
+            }
+            val views = RemoteViews(context.packageName, R.layout.widget_weather)
+            if (error != null) views.setTextViewText(R.id.source, error)
+            attachRefresh(context, views)
+            manager.updateAppWidget(id, views)
         }
 
         private fun resolveLocation(context: Context): WeatherLocation {
@@ -151,8 +180,8 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                     "&timezone=Europe%2FParis&forecast_days=7"
             )
             val connection = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10000
-                readTimeout = 10000
+                connectTimeout = 8000
+                readTimeout = 8000
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "MarseilleWeatherWidget/1.0")
             }
@@ -164,7 +193,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun render(context: Context, manager: AppWidgetManager, id: Int, json: JSONObject, location: WeatherLocation) {
+        private fun render(context: Context, manager: AppWidgetManager, id: Int, json: JSONObject, location: WeatherLocation, fetchedAt: Long, error: String? = null) {
             val views = RemoteViews(context.packageName, R.layout.widget_weather)
             attachRefresh(context, views)
 
@@ -212,7 +241,6 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.sunrise, sunLabel)
             views.setTextViewText(R.id.city, location.city)
 
-            val row = RemoteViews(context.packageName, R.layout.widget_weather)
             val dayViews = mutableListOf<RemoteViews>()
             for (i in 1 until minOf(dates.length(), 7)) {
                 val date = dates.getString(i)
@@ -230,8 +258,11 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.removeAllViews(R.id.forecast_row)
             dayViews.forEach { views.addView(R.id.forecast_row, it) }
 
-            val updated = SimpleDateFormat("HH:mm", locale).format(now)
-            views.setTextViewText(R.id.source, "Màj $updated · Open-Meteo")
+            val dayFormat = SimpleDateFormat("yyyyMMdd", Locale.US)
+            val sameDay = dayFormat.format(Date(fetchedAt)) == dayFormat.format(now)
+            val updated = SimpleDateFormat(if (sameDay) "HH:mm" else "d MMM HH:mm", locale).format(Date(fetchedAt))
+            val status = if (error == null) "Màj $updated · Open-Meteo" else "Échec · données de $updated · toucher"
+            views.setTextViewText(R.id.source, status)
             manager.updateAppWidget(id, views)
         }
 

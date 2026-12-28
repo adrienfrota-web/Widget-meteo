@@ -37,6 +37,8 @@ Le workflow GitHub Actions `.github/workflows/android.yml` compile l'APK debug e
 
 ## Redimensionnement et fréquence de mise à jour
 
-Le widget autorise le redimensionnement horizontal et vertical. Sa hauteur minimale de redimensionnement est désormais de 180 dp, contre 300 dp auparavant ; la hauteur initiale déclarée est de 230 dp. La mise en page a également été resserrée pour mieux tenir dans un format moins haut. La taille réellement disponible dépend de la grille et du lanceur Android (Samsung One UI, notamment).
+Le widget autorise le redimensionnement horizontal et vertical. Taille cible : 4 x 2 cases (Android 12+), hauteur minimale 160 dp. La taille réellement disponible dépend de la grille et du lanceur Android.
+
+En arrière-plan, sans autorisation de localisation « toujours », la mise à jour utilise la dernière position mémorisée par l'application (24 h maximum), puis Marseille. Ouvrir l'application et toucher « Actualiser le widget » renouvelle la position.
 
 La déclaration Android conserve `updatePeriodMillis=1800000`, soit une demande de mise à jour toutes les 30 minutes. Android peut décaler ces mises à jour selon les contraintes système et d'économie d'énergie : 30 minutes est donc une périodicité demandée, pas une garantie d'exécution à la minute près. L'horloge reste indépendante et continue de se mettre à jour via `TextClock`.
