@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Widget météo</string>
+    <string name="widget_description">Horloge et météo selon la dernière position connue</string>
+</resources>
