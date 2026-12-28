@@ -230,7 +230,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                     "Coucher du soleil" to (eventParser.parse(sunsets.getString(i))?.time?.div(1000L) ?: 0L)
                 )
             }
-            val nextSunEvent = sunEvents.filter { it.second > nowSeconds && it.second - nowSeconds <= 7200L }
+            val nextSunEvent = sunEvents.filter { it.second > nowSeconds && it.second - nowSeconds <= 21600L }
                 .minByOrNull { it.second }
             val sunLabel = nextSunEvent?.let {
                 val time = SimpleDateFormat("HH:mm", Locale.FRANCE).apply {

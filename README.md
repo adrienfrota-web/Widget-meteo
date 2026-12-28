@@ -12,7 +12,7 @@
 
 ## Widget
 - Horloge `TextClock` native, fond entièrement transparent.
-- Météo actuelle, max/min, prévisions sur six jours, lever/coucher du soleil proche.
+- Météo actuelle, max/min, prévisions sur six jours, prochain lever/coucher du soleil s'il a lieu dans les 6 heures.
 - Open-Meteo, sans clé API pour usage non commercial.
 - Toucher le widget déclenche une actualisation.
 - Rafraîchissement système configuré à 30 minutes (Android peut décaler les mises à jour).
