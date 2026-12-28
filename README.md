@@ -37,7 +37,7 @@ Le workflow GitHub Actions `.github/workflows/android.yml` compile l'APK debug e
 
 ## Redimensionnement et fréquence de mise à jour
 
-Le widget autorise le redimensionnement horizontal et vertical. Taille cible : 4 x 2 cases (Android 12+), hauteur minimale 160 dp. La taille réellement disponible dépend de la grille et du lanceur Android.
+Le widget autorise le redimensionnement horizontal et vertical. Taille cible : 4 x 2 cases (Android 12+), hauteur minimale déclarée 110 dp. La taille réellement disponible dépend de la grille et du lanceur Android.
 
 En arrière-plan, sans autorisation de localisation « toujours », la mise à jour utilise la dernière position mémorisée par l'application (24 h maximum), puis Marseille. Ouvrir l'application et toucher « Actualiser le widget » renouvelle la position.
 
