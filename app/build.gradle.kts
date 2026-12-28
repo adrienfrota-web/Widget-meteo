@@ -12,8 +12,8 @@ android {
         applicationId = "fr.widget.marseille"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     // Harmonisation des versions JVM Java et Kotlin
