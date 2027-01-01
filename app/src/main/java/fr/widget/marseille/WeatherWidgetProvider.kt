@@ -175,7 +175,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             val lon = location.lon
             val url = URL(
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-                    "&current=temperature_2m,weather_code" +
+                    "&current=temperature_2m,weather_code,is_day" +
                     "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset" +
                     "&timezone=Europe%2FParis&forecast_days=7"
             )
@@ -214,7 +214,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             val dateLabel = dateFormat.format(now).replaceFirstChar { it.uppercase(locale) }
             views.setTextViewText(R.id.date_text, dateLabel)
             views.setTextViewText(R.id.current_temp, "${current.getDouble("temperature_2m").toInt()}°")
-            views.setTextViewText(R.id.current_icon, weatherEmoji(current.getInt("weather_code")))
+            views.setTextViewText(R.id.current_icon, weatherEmoji(current.getInt("weather_code"), current.optInt("is_day", 1) == 0))
 
             val todayMax = highs.getDouble(0).toInt()
             val todayMin = lows.getDouble(0).toInt()
@@ -274,7 +274,14 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_card, pending)
         }
 
-        private fun weatherEmoji(code: Int): String = when (code) {
+        // La nuit, aucune icône avec soleil. Les prévisions par jour gardent les icônes de jour.
+        private fun weatherEmoji(code: Int, night: Boolean = false): String = if (night) when (code) {
+            0, 1 -> "🌙"
+            2 -> "☁️"
+            51, 53, 55, 56, 57 -> "🌧️"
+            3, 45, 48, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99 -> weatherEmoji(code)
+            else -> "🌙"
+        } else when (code) {
             0 -> "☀️"
             1, 2 -> "🌤️"
             3 -> "☁️"
